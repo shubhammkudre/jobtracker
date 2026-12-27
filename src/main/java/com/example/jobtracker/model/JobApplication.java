@@ -2,12 +2,16 @@ package com.example.jobtracker.model;
 
 import java.time.LocalDate;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.validation.constraints.NotNull;
 
 @Entity
@@ -69,6 +73,12 @@ public class JobApplication {
 		this.appliedON = appliedON;
 	}
 	
-	
+    @ManyToOne
+    @JoinColumn(name = "user_id")
+    @JsonIgnore
+    private AppUser user;
+
+    public AppUser getUser() { return user; }
+    public void setUser(AppUser user) { this.user = user; }
 	
 }
