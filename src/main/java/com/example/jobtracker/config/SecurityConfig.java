@@ -4,65 +4,85 @@ package com.example.jobtracker.config;
 import com.example.jobtracker.security.JwtAuthFilter;
 import com.example.jobtracker.service.JwtService;
 
+import java.util.Arrays;
+
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpStatus;
-
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
 public class SecurityConfig {
 
-    @Bean
-    PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
-    }
+	@Value("${app.cors.allowed-origins:http://localhost:5173}")
+	private String allowedOrigins;
 
-    @Bean
-    SecurityFilterChain filterChain(
-            HttpSecurity http,
-            JwtService jwtService) throws Exception {
+	@Bean
+	public PasswordEncoder passwordEncoder() {
+		return new BCryptPasswordEncoder();
+	}
 
-        http
-            .csrf(csrf -> csrf.disable())
+	@Bean
+	public org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer webSecurityCustomizer() {
+		return web -> {
+		};
+	}
 
-            .sessionManagement(session -> session
-                .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-            )
+	@Bean
+	public CorsConfigurationSource corsConfigurationSource() {
 
-            .authorizeHttpRequests(auth -> auth
+		CorsConfiguration configuration = new CorsConfiguration();
 
-                // Public endpoints
-                .requestMatchers(
-                    "/",
-                    "/index.html",
-                    "/favicon.ico",
-                    "/api/auth/**",
-                    "/api/health"
-                ).permitAll()
+		configuration.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
 
-                // All other endpoints require authentication
-                .anyRequest().authenticated()
-            )
+		configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 
-            .exceptionHandling(exception -> exception
-                .authenticationEntryPoint(
-                    new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)
-                )
-            )
+		configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type", "Accept"));
 
-            .addFilterBefore(
-                new JwtAuthFilter(jwtService),
-                UsernamePasswordAuthenticationFilter.class
-            );
+		configuration.setExposedHeaders(Arrays.asList("Authorization"));
 
-        return http.build();
-    }
+		configuration.setAllowCredentials(false);
+
+		UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+
+		source.registerCorsConfiguration("/**", configuration);
+
+		return source;
+	}
+
+	@Bean
+	public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService) throws Exception {
+
+		http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
+
+				.csrf(csrf -> csrf.disable())
+
+				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+
+				.authorizeHttpRequests(auth -> auth
+
+						.requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+
+						.requestMatchers("/", "/index.html", "/favicon.ico", "/error", "/api/auth/**", "/api/health")
+						.permitAll()
+
+						.anyRequest().authenticated())
+
+				.exceptionHandling(exception -> exception.authenticationEntryPoint(
+						new HttpStatusEntryPoint(org.springframework.http.HttpStatus.UNAUTHORIZED)))
+
+				.addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
+
+		return http.build();
+	}
 }
